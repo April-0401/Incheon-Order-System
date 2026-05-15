@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>仁川叫貨單</title>
+<style>
+:root {
+--bg: #f7f5f0;
+--card: #ffffff;
+--text: #222222;
+--muted: #777777;
+--line: #e8e2d7;
+--accent: #5d7f5d;
+--accent-dark: #3f623f;
+--danger: #b55345;
+--shadow: 0 8px 24px rgba(44, 39, 32, 0.08);
+}
+
+* { box-sizing: border-box; }
+
+body {
+margin: 0;
+padding: 16px;
+background: var(--bg);
+color: var(--text);
+font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Noto Sans KR", sans-serif;
+line-height: 1.45;
+}
+
+.app {
+max-width: 760px;
+margin: 0 auto 96px;
+}
+
+header {
+position: sticky;
+top: 0;
+z-index: 10;
+margin: -16px -16px 14px;
+padding: 16px;
+background: rgba(247, 245, 240, 0.94);
+backdrop-filter: blur(10px);
+border-bottom: 1px solid var(--line);
+}
+
+h1 {
+margin: 0 0 6px;
+font-size: 22px;
+letter-spacing: -0.02em;
+}
+
+.sub {
+color: var(--muted);
+font-size: 13px;
+}
+
+.toolbar {
+display: grid;
+grid-template-columns: 1fr 1fr;
+gap: 10px;
+margin-top: 12px;
+}
+
+button {
+border: none;
+border-radius: 14px;
+padding: 12px 14px;
+font-size: 15px;
+font-weight: 700;
+cursor: pointer;
+box-shadow: var(--shadow);
+transition: transform .08s ease, opacity .2s ease;
+}
+
+button:active { transform: scale(0.98); }
+
+.copy-btn {
+background: var(--accent);
+color: #fff;
+}
+
+.clear-btn {
+background: #fff;
+color: var(--danger);
+border: 1px solid #ead2cd;
+}
+
+.category {
+margin: 16px 0;
+background: var(--card);
+border: 1px solid var(--line);
+border-radius: 22px;
+box-shadow: var(--shadow);
+overflow: hidden;
+}
+
+.category h2 {
+margin: 0;
+padding: 14px 16px;
+font-size: 18px;
+background: #fbfaf7;
+border-bottom: 1px solid var(--line);
+}
+
+.item {
+display: grid;
+grid-template-columns: 1fr 92px;
+gap: 12px;
+align-items: center;
+padding: 12px 16px;
+border-bottom: 1px solid #f0ebe2;
+}
+
+.item:last-child { border-bottom: none; }
+
+.ko {
+font-size: 16px;
+font-weight: 700;
+word-break: keep-all;
+}
+
+.zh {
+margin-top: 2px;
+font-size: 13px;
+color: var(--muted);
+}
+
+.qty-wrap {
+display: flex;
+align-items: center;
+justify-content: flex-end;
+gap: 6px;
+}
+
+input.qty {
+width: 58px;
+height: 42px;
+border: 1px solid #d8d1c6;
+border-radius: 12px;
+text-align: center;
+font-size: 17px;
+font-weight: 700;
+background: #fff;
+}
+
+.unit {
+min-width: 24px;
+color: var(--muted);
+font-size: 13px;
+text-align: left;
+}
+
+.output-card {
+position: sticky;
+bottom: 0;
+left: 0;
+right: 0;
+margin: 18px -16px -16px;
+padding: 14px 16px 16px;
+background: rgba(247, 245, 240, 0.96);
+backdrop-filter: blur(12px);
+border-top: 1px solid var(--line);
+}
+
+.output-inner {
+max-width: 760px;
+margin: 0 auto;
+background: var(--card);
+border: 1px solid var(--line);
+border-radius: 18px;
+box-shadow: var(--shadow);
+overflow: hidden;
+}
+
+.output-title {
+display: flex;
+justify-content: space-between;
+align-items: center;
+padding: 10px 12px;
+border-bottom: 1px solid var(--line);
+font-size: 14px;
+font-weight: 700;
+}
+
+.count {
+color: var(--muted);
+font-weight: 500;
+}
+
+textarea {
+display: block;
+width: 100%;
+min-height: 140px;
+resize: vertical;
+border: none;
+padding: 12px;
+font-size: 15px;
+line-height: 1.5;
+font-family: "Noto Sans KR", "Noto Sans TC", sans-serif;
+outline: none;
+background: #fff;
+}
+
+.toast {
+position: fixed;
+left: 50%;
+bottom: 24px;
+transform: translateX(-50%) translateY(20px);
+opacity: 0;
+pointer-events: none;
+padding: 10px 16px;
+border-radius: 999px;
+background: #222;
+color: #fff;
+font-size: 14px;
+transition: .25s ease;
+z-index: 99;
+}
+
+.toast.show {
+opacity: 1;
+transform: translateX(-50%) translateY(0);
+}
+
+@media (min-width: 680px) {
+.item {
+grid-template-columns: 1fr 110px;
+}
+
+input.qty {
+width: 68px;
+}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<h1>仁川叫貨單</h1>
+<div class="sub">輸入數量後，下方會自動生成韓文訂貨清單。</div>
+<div class="toolbar">
+<button class="copy-btn" id="copyTop">複製清單</button>
+<button class="clear-btn" id="clearTop">清空數量</button>
+</div>
+</header>
+
+<main id="list"></main>
+
+<section class="output-card">
+<div class="output-inner">
+<div class="output-title">
+<span>生成內容</span>
+<span class="count" id="count">0 項</span>
+</div>
+<textarea id="output" readonly placeholder="尚未輸入數量"></textarea>
+</div>
+</section>
+</div>
+
+<div class="toast" id="toast">已複製</div>
+
+<script>
+const categories = [
+{
+"name": "🥩 肉類",
+"items": [
+{
+"ko": "갈비살",
+"zh": "🐮 牛肋排",
+"zhUnit": "包",
+"unit": "팩"
+},
+{
+"ko": "부채살",
+"zh": "🐮 板腱",
+"zhUnit": "個",
+"unit": "개"
+},
+{
+"ko": "닭",
+"zh": "🐔 雞肉",
+"zhUnit": "包",
+"unit": "팩"
+},
+{
+"ko": "돈삼겹 슬래이드",
+"zh": "🐷 豬五花片",
+"zhUnit": "個",
+"unit": "개"
+},
+{
+"ko": "목살",
+"zh": "🐷 豬肩頸肉",
+"zhUnit": "個",
+"unit": "개"
+},
+{
+"ko": "갈치",
+"zh": "🐟 白帶魚",
+"zhUnit": "條",
+"unit": "개"
+},
+{
+"ko": "메기필렛",
+"zh": "🐟 白魚",
+"zhUnit": "條",
+"unit": "개"
+},
+{
+"ko": "연어",
+"zh": "🐟 鮭魚",
+"zhUnit": "盒",
+"unit": "box"
+},
+{
+"ko": "고등어",
+"zh": "🐟 鯖魚",
+"zhUnit": "條",
+"unit": "개"
+},
+{
+"ko": "새우",
+"zh": "🦐 蝦",
+"zhUnit": "包",
+"unit": "팩"
+},
+{
+"ko": "관자",
+"zh": "🦪 干貝",
+"zhUnit": "包",
+"unit": "팩"
+},
+{
+"ko": "갑오징어",
+"zh": "🐙 花枝",
+"zhUnit": "盒",
+"unit": "box"
+}
+]
+},
+{
+"name": "🥬 菜類 / 食材",
+"items": [
+{
+"ko": "숙주",
+"zh": "豆芽",
+"zhUnit": "",
+"unit": "kg"
+},
+{
+"ko": "양파",
+"zh": "洋葱",
+"zhUnit": "",
+"unit": "kg"
+},
+{
+"ko": "청양고추",
+"zh": "青陽辣椒",
+"zhUnit": "",
+"unit": "kg"
+},
+{
+"ko": "새송이 버섯",
+"zh": "杏鮑菇",
+"zhUnit": "",
+"unit": "kg"
+},
+{
+"ko": "양배추",
+"zh": "高麗菜",
+"zhUnit": "個",
+"unit": "통"
+},
+{
+"ko": "적색배추",
+"zh": "紫高麗菜",
+"zhUnit": "個",
+"unit": "통"
+},
+{
+"ko": "토마토",
+"zh": "番茄",
+"zhUnit": "",
+"unit": "kg"
+},
+{
+"ko": "미역",
+"zh": "海帶牙",
+"zhUnit": "件",
+"unit": "ea"
+},
+{
+"ko": "김치",
+"zh": "泡菜",
+"zhUnit": "",
+"unit": "kg"
+},
+{
+"ko": "계란",
+"zh": "雞蛋",
+"zhUnit": "個",
+"unit": "개"
+},
+{
+"ko": "레몬",
+"zh": "檸檬",
+"zhUnit": "",
+"unit": "kg"
+},
+{
+"ko": "쌀",
+"zh": "米",
+"zhUnit": "",
+"unit": "kg"
+},
+{
+"ko": "찰흑미",
+"zh": "黑米",
+"zhUnit": "",
+"unit": "kg"
+}
+]
+},
+{
+"name": "🧂 醬料",
+"items": [
+{
+"ko": "스테이크 소스",
+"zh": "黑胡椒醬",
+"zhUnit": "",
+"unit": "kg"
+},
+{
+"ko": "간장소스",
+"zh": "醬油",
+"zhUnit": "",
+"unit": "kg"
+},
+{
+"ko": "당근초절임 소스",
+"zh": "醃蘿蔔汁",
+"zhUnit": "",
+"unit": "kg"
+},
+{
+"ko": "낚지 소스",
+"zh": "辣醬",
+"zhUnit": "",
+"unit": "kg"
+},
+{
+"ko": "흑임자 소스",
+"zh": "黑芝麻醬",
+"zhUnit": "件",
+"unit": "ea"
+},
+{
+"ko": "와사비",
+"zh": "芥末",
+"zhUnit": "件",
+"unit": "ea"
+},
+{
+"ko": "통후추",
+"zh": "胡椒粒",
+"zhUnit": "件",
+"unit": "ea"
+},
+{
+"ko": "흑후추분태",
+"zh": "黑胡椒粉（粗）",
+"zhUnit": "件",
+"unit": "ea"
+},
+{
+"ko": "가는후추.고객용",
+"zh": "黑胡椒粉 客人用",
+"zhUnit": "件",
+"unit": "ea"
+},
+{
+"ko": "파슬리",
+"zh": "巴西里",
+"zhUnit": "件",
+"unit": "ea"
+},
+{
+"ko": "미원",
+"zh": "味精",
+"zhUnit": "",
+"unit": "kg"
+},
+{
+"ko": "맛소금 1 msg",
+"zh": "鹽",
+"zhUnit": "",
+"unit": "kg"
+},
+{
+"ko": "미향",
+"zh": "味霖",
+"zhUnit": "件",
+"unit": "ea"
+},
+{
+"ko": "미소",
+"zh": "味增",
+"zhUnit": "件",
+"unit": "ea"
+},
+{
+"ko": "버터",
+"zh": "奶油",
+"zhUnit": "",
+"unit": "kg"
+},
+{
+"ko": "다진마늘",
+"zh": "蒜泥",
+"zhUnit": "包",
+"unit": "팩"
+},
+{
+"ko": "튀김마늘",
+"zh": "炸蒜片",
+"zhUnit": "盒",
+"unit": "box"
+},
+{
+"ko": "밀가루",
+"zh": "面粉",
+"zhUnit": "",
+"unit": "kg"
+},
+{
+"ko": "식용유",
+"zh": "食用油",
+"zhUnit": "",
+"unit": "kg"
+}
+]
+},
+{
+"name": "🧺 雜項",
+"items": [
+{
+"ko": "수건",
+"zh": "毛巾",
+"zhUnit": "條",
+"unit": "개"
+},
+{
+"ko": "식용유",
+"zh": "食用油",
+"zhUnit": "筒",
+"unit": "말통"
+},
+{
+"ko": "랩",
+"zh": "保鲜膜",
+"zhUnit": "件",
+"unit": "ea"
+},
+{
+"ko": "쓰레기봉투",
+"zh": "垃圾袋",
+"zhUnit": "包",
+"unit": "팩"
+},
+{
+"ko": "라텍스장갑",
+"zh": "料理手套",
+"zhUnit": "盒",
+"unit": "box"
+},
+{
+"ko": "쉐프고무장갑",
+"zh": "洗碗橡皮手套",
+"zhUnit": "",
+"unit": ""
+},
+{
+"ko": "일회용 위생장갑",
+"zh": "一次性衛生手套",
+"zhUnit": "盒",
+"unit": "box"
+},
+{
+"ko": "칼라행주",
+"zh": "抹布",
+"zhUnit": "",
+"unit": ""
+},
+{
+"ko": "퐁퐁",
+"zh": "洗潔精",
+"zhUnit": "",
+"unit": ""
+},
+{
+"ko": "락스",
+"zh": "漂白水",
+"zhUnit": "",
+"unit": ""
+},
+{
+"ko": "칵테일냅킨",
+"zh": "餐巾紙",
+"zhUnit": "",
+"unit": ""
+},
+{
+"ko": "핸드타올",
+"zh": "抹手紙",
+"zhUnit": "",
+"unit": ""
+},
+{
+"ko": "무균무때",
+"zh": "無菌無垢",
+"zhUnit": "",
+"unit": ""
+},
+{
+"ko": "식기세척기세제",
+"zh": "洗碗機用洗滌劑",
+"zhUnit": "",
+"unit": ""
+},
+{
+"ko": "기름때제거제",
+"zh": "除油靈",
+"zhUnit": "",
+"unit": ""
+},
+{
+"ko": "크린콜",
+"zh": "清潔劑",
+"zhUnit": "",
+"unit": ""
+},
+{
+"ko": "쇼핑백",
+"zh": "購物袋",
+"zhUnit": "",
+"unit": ""
+},
+{
+"ko": "도시락",
+"zh": "打包盒",
+"zhUnit": "",
+"unit": ""
+},
+{
+"ko": "수저포크",
+"zh": "餐具",
+"zhUnit": "",
+"unit": ""
+},
+{
+"ko": "소스통",
+"zh": "醬汁盒",
+"zhUnit": "",
+"unit": ""
+},
+{
+"ko": "빌지",
+"zh": "訂單紙",
+"zhUnit": "",
+"unit": ""
+},
+{
+"ko": "철판수세미",
+"zh": "鐵板菜瓜布",
+"zhUnit": "",
+"unit": ""
+}
+]
+}
+];
+
+const listEl = document.getElementById("list");
+const outputEl = document.getElementById("output");
+const countEl = document.getElementById("count");
+const toastEl = document.getElementById("toast");
+
+function todayKorean() {
+const now = new Date();
+return `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
+}
+
+function renderItems() {
+listEl.innerHTML = categories.map((cat, catIndex) => `
+<section class="category">
+<h2>${cat.name}</h2>
+${cat.items.map((item, itemIndex) => {
+const displayUnit = item.zhUnit || item.unit || "";
+const helper = [item.ko, item.unit].filter(Boolean).join(" / ");
+return `
+<div class="item">
+<div>
+<div class="ko">${item.zh || item.ko}</div>
+<div class="zh">${helper}</div>
+</div>
+<label class="qty-wrap">
+<input class="qty" inputmode="decimal" data-cat="${catIndex}" data-item="${itemIndex}" />
+<span class="unit">${displayUnit}</span>
+</label>
+</div>
+`;
+}).join("")}
+</section>
+`).join("");
+
+document.querySelectorAll(".qty").forEach(input => {
+input.addEventListener("input", updateOutput);
+});
+}
+
+function updateOutput() {
+let total = 0;
+const sections = [];
+
+categories.forEach((cat, catIndex) => {
+const lines = [];
+cat.items.forEach((item, itemIndex) => {
+const input = document.querySelector(`input[data-cat="${catIndex}"][data-item="${itemIndex}"]`);
+const qty = input.value.trim();
+if (qty !== "") {
+const unit = item.unit || "";
+lines.push(`${item.ko} ${qty}${unit}`);
+total += 1;
+}
+});
+
+if (lines.length > 0) {
+sections.push(lines.join("\n"));
+}
+});
+
+const body = sections.join("\n\n");
+outputEl.value = body ? `${todayKorean()} 주문:\n\n${body}` : "";
+countEl.textContent = `${total} 項`;
+}
+
+async function copyOutput() {
+updateOutput();
+if (!outputEl.value.trim()) {
+showToast("未有可複製內容");
+return;
+}
+
+try {
+await navigator.clipboard.writeText(outputEl.value);
+showToast("已複製");
+} catch (err) {
+outputEl.select();
+document.execCommand("copy");
+showToast("已複製");
+}
+}
+
+function clearAll() {
+document.querySelectorAll(".qty").forEach(input => input.value = "");
+updateOutput();
+showToast("已清空");
+}
+
+function showToast(message) {
+toastEl.textContent = message;
+toastEl.classList.add("show");
+setTimeout(() => toastEl.classList.remove("show"), 1400);
+}
+
+document.getElementById("copyTop").addEventListener("click", copyOutput);
+document.getElementById("clearTop").addEventListener("click", clearAll);
+
+renderItems();
+updateOutput();
+</script>
+</body>
+</html>
